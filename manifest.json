@@ -1,16 +1,16 @@
 {
   "name": "股市探針",
   "short_name": "股市探針",
-  "description": "股市探針應該概念",
+  "description": "AI 供應鏈台股追蹤：即時行情、K 線、財報、法人與新聞",
   "start_url": "/stock/",
   "scope": "/stock/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#1a73e8",
-  "background_color": "#ffffff",
+  "theme_color": "#070b12",
+  "background_color": "#070b12",
   "lang": "zh-TW",
   "categories": [
-    "utilities"
+    "finance"
   ],
   "shortcuts": [
     {
