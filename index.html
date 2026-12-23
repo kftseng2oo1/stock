@@ -328,12 +328,23 @@ function getJSON(path, ms) {
 }
 
 /* ═══ 行情 ═══ */
+/* 備援來源（Yahoo）較慢：不讓舊報價蓋掉新的；同一天已有證交所昨收時，用它重算漲跌 */
+function newer(a, b) {
+  if (!a || !has(a.price)) return b;
+  if (a.date && b.date && a.date + (a.time || '') > b.date + (b.time || '')) return a;
+  if (!b.name) b.name = a.name;
+  if (b.source === 'yahoo' && a.date === b.date && has(a.prev) && a.prev > 0) {
+    b.prev = a.prev; b.change = Math.round((b.price - a.prev) * 100) / 100; b.pct = Math.round((b.price / a.prev - 1) * 1e4) / 100;
+    if (!has(b.limitUp)) { b.limitUp = a.limitUp; b.limitDown = a.limitDown; }
+  }
+  return b;
+}
 function refresh(manual) {
   if (busy) return Promise.resolve();
   busy = true; $('refresh').classList.add('spin');
   return getJSON('/stock/quotes?codes=' + allCodes().join(',')).then(function (j) {
-    Object.keys(j.data).forEach(function (c) { var n = Q[c] && Q[c].name; Q[c] = j.data[c]; if (!Q[c].name && n) Q[c].name = n; });
-    if (j.index) { if (j.index.tse) IDX.tse = j.index.tse; if (j.index.otc) IDX.otc = j.index.otc; }
+    Object.keys(j.data).forEach(function (c) { Q[c] = newer(Q[c], j.data[c]); });
+    if (j.index) ['tse', 'otc'].forEach(function (k) { if (j.index[k]) IDX[k] = newer(IDX[k], j.index[k]); });
     fetchedAt = Date.now(); netErr = '';
     save('quotes', { at: fetchedAt, data: Q, index: IDX });
   }).catch(function (e) { netErr = e.message; }).then(function () {
@@ -359,7 +370,7 @@ function drawHead() {
   if (!netErr) b.hidden = true;
   else {
     b.hidden = false;
-    b.innerHTML = (netErr === 'NOT_DEPLOYED' ? '行情服務還沒上線，arcar Worker 需要更新到 v38。' : '行情更新失敗：' + esc(netErr) + '。') +
+    b.innerHTML = (netErr === 'NOT_DEPLOYED' ? '行情服務還沒上線，arcar Worker 需要更新到 v39。' : '行情更新失敗：' + esc(netErr) + '。') +
       (q ? '目前顯示的是 ' + q.date.slice(5).replace('-', '/') + ' ' + (q.time || '').slice(0, 5) + ' 的資料。' : '') + '<button data-act="retry">重試</button>';
   }
 }
