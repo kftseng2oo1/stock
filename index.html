@@ -440,6 +440,79 @@ function drawView() {
 }
 function drawAll(top) { drawNav(); drawBar(); drawView(); if (top) $('main').scrollTop = 0; }
 
+/* ═══ 走勢與財報 ═══
+   優先由手機直接向 FinMind 查（用自己的 IP 額度）；Cloudflare 的共用 IP 額度常被用完，只當備援。
+   下面幾個 stkBuild* 與 arcar 的 /stock/detail 相同。 */
+function stkRound(n, d) { if (n === null || !isFinite(n)) return null; var p = Math.pow(10, d); return Math.round(n * p) / p; }
+function stkBuildRevenue(rows) {
+  var map = {};
+  rows.forEach(function (r) { map[r.revenue_year * 12 + r.revenue_month - 1] = r.revenue; });
+  return Object.keys(map).map(Number).sort(function (a, b) { return a - b; }).map(function (k) {
+    var py = map[k - 12], pm = map[k - 1];
+    return { ym: Math.floor(k / 12) + '-' + ('0' + (k % 12 + 1)).slice(-2), revenue: map[k],
+      yoy: py > 0 ? stkRound((map[k] - py) / py * 100, 1) : null,
+      mom: pm > 0 ? stkRound((map[k] - pm) / pm * 100, 1) : null };
+  }).slice(-13);
+}
+function stkBuildFinancials(rows) {
+  var by = {};
+  rows.forEach(function (r) { (by[r.date] = by[r.date] || {})[r.type] = r.value; });
+  var qs = Object.keys(by).sort().map(function (d) {
+    var x = by[d], rev = x.Revenue, m = +d.slice(5, 7);
+    var pct = function (v) { return rev > 0 && v !== undefined ? stkRound(v / rev * 100, 1) : null; };
+    return { quarter: d.slice(0, 4) + 'Q' + Math.ceil(m / 3), eps: x.EPS === undefined ? null : x.EPS,
+      gross: pct(x.GrossProfit), op: pct(x.OperatingIncome), net: pct(x.EquityAttributableToOwnersOfParent !== undefined ? x.EquityAttributableToOwnersOfParent : x.IncomeAfterTaxes) };
+  }).slice(-8);
+  var l4 = qs.slice(-4), consecutive = l4.length === 4;
+  for (var i = 1; i < l4.length; i++) {
+    var a = l4[i - 1].quarter, b = l4[i].quarter;
+    if ((+b.slice(0, 4) * 4 + +b.slice(5)) - (+a.slice(0, 4) * 4 + +a.slice(5)) !== 1) consecutive = false;
+  }
+  var eps4 = consecutive && l4.every(function (q) { return q.eps !== null; }) ? stkRound(l4.reduce(function (s, q) { return s + q.eps; }, 0), 2) : null;
+  return { quarters: qs, eps4: eps4 };
+}
+function stkBuildInst(rows) {   // 單位：張
+  var by = {};
+  rows.forEach(function (r) {
+    var o = by[r.date] = by[r.date] || { date: r.date, foreign: 0, trust: 0, dealer: 0 };
+    var net = (r.buy - r.sell) / 1000;
+    if (/^Foreign/.test(r.name)) o.foreign += net; else if (r.name === 'Investment_Trust') o.trust += net; else if (/^Dealer/.test(r.name)) o.dealer += net;
+  });
+  return Object.keys(by).sort().map(function (d) {
+    var o = by[d];
+    return { date: d, foreign: Math.round(o.foreign), trust: Math.round(o.trust), dealer: Math.round(o.dealer) };
+  }).slice(-10);
+}
+var FM = [['TaiwanStockPrice', -200], ['TaiwanStockPER', -14], ['TaiwanStockMonthRevenue', -800], ['TaiwanStockFinancialStatements', -800], ['TaiwanStockInstitutionalInvestorsBuySell', -20], ['TaiwanStockShareholding', -14]];
+function finmind(ds, c, days) {
+  var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 12000), from = new Date(tw().getTime() + days * 864e5).toISOString().slice(0, 10);
+  return fetch('https://api.finmindtrade.com/api/v4/data?dataset=' + ds + '&data_id=' + c + '&start_date=' + from, { signal: ac.signal }).then(function (r) {
+    clearTimeout(t); if (!r.ok) throw new Error(r.status === 402 ? '查詢次數已達上限，請稍後再試' : 'HTTP ' + r.status); return r.json();
+  }).then(function (j) { if (j.status !== 200) throw new Error(j.msg || 'FinMind'); return j.data || []; });
+}
+function directDetail(c) {
+  var errs = [];
+  return Promise.all(FM.map(function (x) { return finmind(x[0], c, x[1]).catch(function (e) { errs.push(e.message); return null; }); })).then(function (r) {
+    if (r.every(function (x) { return x === null; })) throw new Error(errs[0]);
+    var last = function (a) { return a && a.length ? a[a.length - 1] : null; }, per = last(r[1]), sh = last(r[5]);
+    return { code: c, history: (r[0] || []).filter(function (d) { return d.close > 0; }).slice(-120).map(function (d) { return { d: d.date, o: d.open, h: d.max, l: d.min, c: d.close, v: Math.round(d.Trading_Volume / 1000) }; }),
+      valuation: per ? { date: per.date, pe: per.PER > 0 ? per.PER : null, pb: per.PBR > 0 ? per.PBR : null, 'yield': per.dividend_yield } : null,
+      revenue: stkBuildRevenue(r[2] || []), financials: stkBuildFinancials(r[3] || []), institutional: stkBuildInst(r[4] || []),
+      foreign: sh ? { date: sh.date, pct: sh.ForeignInvestmentSharesRatio, shares: sh.NumberOfSharesIssued } : null, errors: errs };
+  });
+}
+function getDetail(c) {
+  return directDetail(c).then(function (a) { return a; }, function (e) { return { code: c, history: [], valuation: null, revenue: [], financials: { quarters: [], eps4: null }, institutional: [], foreign: null, errors: [e.message], none: true }; }).then(function (a) {
+    if (!a.errors.length) return a;
+    return getJSON('/stock/detail?code=' + c, 25000).then(function (b) {   // 用 Worker 補缺的部分
+      if (!a.history.length) a.history = b.history; if (!a.valuation) a.valuation = b.valuation; if (!a.revenue.length) a.revenue = b.revenue;
+      if (!a.financials.quarters.length) a.financials = b.financials; if (!a.institutional.length) a.institutional = b.institutional; if (!a.foreign) a.foreign = b.foreign;
+      if (!b.errors || !b.errors.length) a.errors = [];
+      a.none = a.none && !a.history.length && !a.valuation && !a.revenue.length && !a.financials.quarters.length;
+    }, function () {}).then(function () { if (a.none) throw new Error(a.errors[0]); return a; });
+  });
+}
+
 /* ═══ 個股詳情 ═══ */
 function openStock(c) {
   lastFocus = document.activeElement; st.open = c; st.adding = false;
@@ -448,7 +521,7 @@ function openStock(c) {
   if (!Q[c]) refresh();
   if (!D[c] || D[c].error || (D[c].errors && D[c].errors.length)) {
     if (!D[c] || D[c].error) D[c] = null;
-    getJSON('/stock/detail?code=' + c, 25000).then(function (j) { D[c] = j; }, function (e) { D[c] = { error: e.message === 'NOT_DEPLOYED' ? '行情服務尚未上線' : e.message }; })
+    getDetail(c).then(function (j) { D[c] = j; }, function (e) { D[c] = { error: e.message === 'NOT_DEPLOYED' ? '行情服務尚未上線' : e.message }; })
       .then(function () { if (st.open === c) { drawChart(); drawFund(); } });
   }
   if (!N[c] || N[c].error) {
