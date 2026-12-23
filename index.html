@@ -105,6 +105,10 @@ html[data-color="us"] .pill.up{background:rgba(31,209,138,.13)}html[data-color="
 .in:focus{border-color:var(--accent)}.in::placeholder{color:var(--text3)}
 .btn{height:44px;padding:0 16px;border-radius:10px;background:var(--accent);color:#04202a;font-weight:600;white-space:nowrap}
 .btn:disabled{opacity:.5}
+.btn.ghost{background:none;border:1px solid var(--line2);color:var(--accent)}
+.tag.mine{background:#0c3140;color:var(--accent)}
+.place+.place{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.pf{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pf label{font-size:13px;color:var(--text2);display:grid;gap:4px;min-width:0}.pf .addrow,.pf label:nth-child(4){grid-column:1/-1}.pf select{width:100%}
 .msg{font-size:13px;color:var(--gold);margin:-4px 0 12px}
 .empty{padding:34px 10px;text-align:center;color:var(--text2);font-size:14px;line-height:1.8}
 
@@ -213,7 +217,6 @@ nav button.on{color:var(--accent)}
 var API = 'https://arcar.kftseng2oo1.workers.dev';   // arcar v38 起提供 /stock/*
 var REFRESH_MS = 20000;                              // 盤中每 20 秒更新
 var AI_MODEL = 'claude-sonnet-5-5';
-var NOTE_DATE = '2025 年 6 月';
 
 /* ═══ 產業資料 ═══
    這裡只放「分類與角色」。股價、本益比、營收、新聞一律即時抓，抓不到就顯示「—」，不寫死。
@@ -275,10 +278,20 @@ function load(k, d) { try { var v = JSON.parse(localStorage.getItem('stock.' + k
 function save(k, v) { try { localStorage.setItem('stock.' + k, JSON.stringify(v)); } catch (e) {} }
 var st = {
   view: load('view', 'map'), tech: load('tech', 'cowos'), layer: 'all', sort: load('sort', 'pct'), dir: load('dir', -1), scope: 'tech',
-  watch: load('watch', []), color: load('color', 'tw'), open: null, range: 66, msg: ''
+  watch: load('watch', []), custom: load('custom', []), adding: false, color: load('color', 'tw'), open: null, range: 66, msg: ''
 };
 if (!TECH[st.tech]) st.tech = 'cowos';
 if (!Array.isArray(st.watch)) st.watch = [];
+/* 使用者自己加進產業地圖的股票：{code,name,tech,layer,sub,role,link} */
+st.custom = (Array.isArray(st.custom) ? st.custom : []).filter(function (x) { return x && /^[0-9]{4,6}[A-Z]?$/.test(x.code) && TECH[x.tech] && ['up', 'mid', 'down'].indexOf(x.layer) >= 0; });
+var SPOTS = [['up|' + EQ, '上游・' + EQ], ['up|' + MT, '上游・' + MT], ['mid|', '中游・代工封裝'], ['down|', '下游・伺服器系統']];
+function layerItems(t, l) {
+  var a = TECH[t][l].concat(st.custom.filter(function (x) { return x.tech === t && x.layer === l; }).map(function (x) {
+    return { code: x.code, link: x.link, role: x.role || '自行加入', tags: [], note: '', sub: x.sub || '', mine: true };
+  }));
+  return l === 'up' ? a.filter(function (s) { return s.sub === EQ; }).concat(a.filter(function (s) { return s.sub !== EQ; })) : a;
+}
+function mapCodes() { var a = Object.keys(CO); st.custom.forEach(function (x) { if (a.indexOf(x.code) < 0) a.push(x.code); }); return a; }
 var cache = load('quotes', null);
 var Q = (cache && cache.data) || {}, IDX = (cache && cache.index) || {}, fetchedAt = (cache && cache.at) || 0, netErr = '';
 var D = {}, N = {}, AIQ = {}, busy = false, timer = null, lastFocus = null;
@@ -295,18 +308,16 @@ function arr(n) { return !has(n) || n === 0 ? '' : n > 0 ? '▲' : '▼'; }
 function tw() { return new Date(Date.now() + 8 * 3600000); }                 // 用 getUTC* 讀，得到台北時間
 function today() { return tw().toISOString().slice(0, 10); }
 function inSession() { var d = tw(), w = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return w > 0 && w < 6 && m >= 540 && m <= 815; }
-function nameOf(c) { return (CO[c] && CO[c][0]) || (Q[c] && Q[c].name) || c; }
+function nameOf(c) { if (CO[c]) return CO[c][0]; if (Q[c] && Q[c].name) return Q[c].name; for (var i = 0; i < st.custom.length; i++) if (st.custom[i].code === c && st.custom[i].name) return st.custom[i].name; return c; }
 function isW(c) { return st.watch.indexOf(c) >= 0; }
-function techItems(t) { return TECH[t].up.concat(TECH[t].mid, TECH[t].down); }
-function allCodes() { var a = Object.keys(CO); st.watch.forEach(function (c) { if (a.indexOf(c) < 0) a.push(c); }); if (st.open && a.indexOf(st.open) < 0) a.push(st.open); return a; }
-function find(c) {
-  var order = [st.tech].concat(Object.keys(TECH));
-  for (var i = 0; i < order.length; i++) for (var j = 0; j < 3; j++) {
-    var l = LAYERS[j], a = TECH[order[i]][l[0]];
-    for (var k = 0; k < a.length; k++) if (a[k].code === c) return { s: a[k], layer: l[1], tech: order[i] };
-  }
-  return null;
+function techItems(t) { return layerItems(t, 'up').concat(layerItems(t, 'mid'), layerItems(t, 'down')); }
+function allCodes() { var a = mapCodes(); st.watch.forEach(function (c) { if (a.indexOf(c) < 0) a.push(c); }); if (st.open && a.indexOf(st.open) < 0) a.push(st.open); return a; }
+function findAll(c) {
+  var out = [], order = [st.tech].concat(Object.keys(TECH).filter(function (t) { return t !== st.tech; }));
+  order.forEach(function (t) { LAYERS.forEach(function (l) { layerItems(t, l[0]).forEach(function (s) { if (s.code === c) out.push({ s: s, layer: l[1], tech: t }); }); }); });
+  return out;
 }
+function find(c) { return findAll(c)[0] || null; }
 function getJSON(path, ms) {
   var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, ms || 15000);
   return fetch(API + path, { signal: ac.signal, cache: 'no-store' }).then(function (r) {
@@ -360,7 +371,7 @@ function drawNav() { [].forEach.call($('nav').children, function (b) { var on = 
 function drawBar() {
   var h = '';
   if (st.view === 'map') h = techChips() + '<div class="sub">' + sub([['all', '全部'], ['up', '上游'], ['mid', '中游'], ['down', '下游']], st.layer, 'layer') + '</div>';
-  else if (st.view === 'list') h = '<div class="chips">' + '<button class="chip' + (st.scope === 'all' ? ' on' : '') + '" data-scope="all">全部 ' + Object.keys(CO).length + ' 檔</button>' +
+  else if (st.view === 'list') h = '<div class="chips">' + '<button class="chip' + (st.scope === 'all' ? ' on' : '') + '" data-scope="all">全部 ' + mapCodes().length + ' 檔</button>' +
     Object.keys(TECH).map(function (t) { return '<button class="chip' + (st.scope === 'tech' && t === st.tech ? ' on' : '') + '" data-tech="' + t + '">' + TECH[t].name + '</button>'; }).join('') + '</div>';
   else if (st.view === 'watch') h = '<div class="sub" style="margin:0"><b style="font-size:16px;margin-right:auto">自選股</b>' + sub([['tw', '紅漲綠跌'], ['us', '綠漲紅跌']], st.color, 'color') + '</div>';
   else h = '<b style="font-size:16px">先進封裝技術路線</b>';
@@ -377,19 +388,18 @@ function breadth(items) {
     '</div><span>漲 ' + u + '・平 ' + f + '・跌 ' + d + '</span></div>';
 }
 function node(s) {
-  var q = Q[s.code] || {}, biz = CO[s.code][1];
-  return '<button class="node' + (st.open === s.code ? ' on' : '') + '" data-code="' + s.code + '"><div class="nt"><div class="nn"><b>' + CO[s.code][0] + '</b><em class="mono">' + s.code + '</em>' + (isW(s.code) ? '<span class="star">★</span>' : '') +
-    '<div class="nr">' + s.role + '</div></div><div class="np mono"><b>' + px(q.price) + '</b><span class="' + cls(q.pct) + '">' + arr(q.pct) + ' ' + sg(q.pct, 2, '%') + '</span></div></div>' +
-    '<div class="tags">' + (biz ? '<span class="tag biz">' + biz + '</span>' : '') + s.tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div></button>';
+  var q = Q[s.code] || {}, biz = CO[s.code] && CO[s.code][1];
+  return '<button class="node' + (st.open === s.code ? ' on' : '') + '" data-code="' + s.code + '"><div class="nt"><div class="nn"><b>' + esc(nameOf(s.code)) + '</b><em class="mono">' + s.code + '</em>' + (isW(s.code) ? '<span class="star">★</span>' : '') +
+    '<div class="nr">' + esc(s.role) + '</div></div><div class="np mono"><b>' + px(q.price) + '</b><span class="' + cls(q.pct) + '">' + arr(q.pct) + ' ' + sg(q.pct, 2, '%') + '</span></div></div>' +
+    '<div class="tags">' + (biz ? '<span class="tag biz">' + biz + '</span>' : '') + (s.mine ? '<span class="tag mine">我加的</span>' : '') + s.tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div></button>';
 }
 function drawMap() {
-  var T = TECH[st.tech];
   var h = breadth(techItems(st.tech)) + '<div class="layers' + (st.layer === 'all' ? '' : ' one') + '">';
   LAYERS.forEach(function (l) {
     if (st.layer !== 'all' && st.layer !== l[0]) return;
     h += '<section class="' + l[3] + '"><div class="lh"><i></i><b>' + l[1] + '</b><span>' + l[2] + '</span></div>';
     var last = null, open = false;
-    T[l[0]].forEach(function (s) {
+    layerItems(st.tech, l[0]).forEach(function (s) {
       if (s.sub !== last || !open) { if (open) h += '</div>'; if (s.sub) h += '<div class="subl">' + s.sub + '</div>'; h += '<div class="nodes">'; open = true; last = s.sub; }
       h += node(s);
     });
@@ -410,7 +420,7 @@ function table(codes, link) {
     }).join('') + '</tbody></table>';
 }
 function drawList() {
-  if (st.scope === 'all') return '<div class="wide">' + breadth(Object.keys(CO).map(function (c) { return { code: c }; })) + table(Object.keys(CO), null) + '</div>';
+  if (st.scope === 'all') return '<div class="wide">' + breadth(mapCodes().map(function (c) { return { code: c }; })) + table(mapCodes(), null) + '</div>';
   var it = techItems(st.tech), L = {}; it.forEach(function (s) { L[s.code] = s.link; });
   return '<div class="wide">' + breadth(it) + table(Object.keys(L), L) + '</div>';
 }
@@ -432,7 +442,7 @@ function drawAll(top) { drawNav(); drawBar(); drawView(); if (top) $('main').scr
 
 /* ═══ 個股詳情 ═══ */
 function openStock(c) {
-  lastFocus = document.activeElement; st.open = c;
+  lastFocus = document.activeElement; st.open = c; st.adding = false;
   $('detail').classList.add('on'); $('shade').classList.add('on');
   drawGrab(); drawDetail(); $('scroll').scrollTop = 0; markOpen();
   if (!Q[c]) refresh();
@@ -457,12 +467,35 @@ function drawGrab() {
     '<div class="dt">' + (q.date ? q.date.replace(/-/g, '/') + ' ' + (q.time || '') + ' · ' + (q.source === 'yahoo' ? 'Yahoo（可能延遲）' : '證交所') + (q.estimated ? ' · 以買賣價估算' : '') : '尚無行情') + '</div>';
 }
 function drawDetail() {
-  var c = st.open, f = find(c);
   $('scroll').innerHTML = '<div class="sec" id="s-live"></div><div class="sec"><h3>走勢<span class="rg">' + sub([[22, '1月'], [66, '3月'], [120, '6月']], st.range, 'range') + '</span></h3><div id="s-chart"></div></div><div id="s-fund"></div>' +
     '<div class="sec"><h3>最新消息<small>Yahoo 股市</small></h3><div id="s-news" class="nw"></div></div>' +
-    (f ? '<div class="sec"><h3>供應鏈定位<small>人工整理・' + NOTE_DATE + '起</small></h3><div class="note"><b>' + TECH[f.tech].title + '・' + f.layer + '</b>：' + f.s.role + '。' + f.s.note + '</div><div class="link">關聯度 <i><u style="width:' + f.s.link + '%"></u></i><span class="mono">' + f.s.link + '</span></div><div class="muted" style="margin-top:6px">關聯度是主觀評分，不是計算結果。</div></div>' : '') +
+    '<div class="sec"><h3>產業地圖</h3><div id="s-map"></div></div>' +
     '<div class="sec"><h3>問 AI</h3><div class="qs">' + ['用白話整理重點', '最近營收趨勢如何？', '法人最近在買還是賣？', '有哪些風險要留意？'].map(function (t) { return '<button class="chip s" data-ask="' + t + '">' + t + '</button>'; }).join('') + '</div><form class="addrow" id="aiForm" style="margin:0"><input class="in" id="aiIn" placeholder="想問什麼？" aria-label="問 AI" enterkeyhint="send"><button class="btn">送出</button></form><div class="ans" id="aiOut" hidden aria-live="polite"></div><div class="muted" style="margin-top:8px">AI 會讀取本頁的行情與財報回答，可能有誤，不構成投資建議。</div></div>';
-  drawLive(); drawChart(); drawFund(); drawNews(); drawAI();
+  drawLive(); drawChart(); drawFund(); drawNews(); drawAI(); drawPlace();
+}
+function drawPlace() {
+  var el = $('s-map'), c = st.open; if (!el) return;
+  var all = findAll(c), used = all.map(function (f) { return f.tech; }), free = Object.keys(TECH).filter(function (t) { return used.indexOf(t) < 0; }), h = '';
+  all.forEach(function (f) {
+    h += '<div class="place"><div class="note"><b>' + TECH[f.tech].title + '・' + f.layer + (f.s.sub ? '・' + f.s.sub : '') + '</b>：' + esc(f.s.role) + (f.s.note ? '。' + f.s.note : '') + '</div><div class="link">關聯度 <i><u style="width:' + (+f.s.link || 0) + '%"></u></i><span class="mono">' + (+f.s.link || 0) + '</span>' + (f.s.mine ? '<button class="chip s" data-rm="' + f.tech + '">移除</button>' : '') + '</div></div>';
+  });
+  if (all.length) h += '<div class="muted" style="margin:8px 0">關聯度是主觀評分，不是計算結果。</div>';
+  else h += '<div class="muted" style="margin-bottom:10px">這檔還沒放進產業地圖。</div>';
+  if (free.length && !st.adding) h += '<button class="btn ghost" data-act="place">＋ 加到' + (all.length ? '其他主題' : '產業地圖') + '</button>';
+  if (free.length && st.adding) {
+    var opt = function (a) { return a.map(function (x) { return '<option value="' + x[0] + '"' + (x[2] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join(''); };
+    h += '<form id="placeForm" class="pf"><label>主題<select class="in" id="pTech">' + opt(free.map(function (t) { return [t, TECH[t].name, t === st.tech]; })) + '</select></label><label>位置<select class="in" id="pSpot">' + opt(SPOTS) + '</select></label>' +
+      '<label>關聯度<select class="in" id="pLink">' + opt([[85, '高'], [60, '中', true], [35, '低']]) + '</select></label><label>角色說明（可不填）<input class="in" id="pRole" maxlength="24" autocomplete="off" placeholder="例如：散熱模組"></label>' +
+      '<div class="addrow" style="margin:0"><button class="btn" type="submit" style="flex:1">加入地圖</button><button class="btn ghost" type="button" data-act="unplace">取消</button></div></form>';
+  }
+  el.innerHTML = h;
+}
+function saveCustom() { save('custom', st.custom); drawPlace(); drawBar(); drawView(); }
+function addPlace() {
+  var c = st.open, t = $('pTech').value, sp = $('pSpot').value.split('|');
+  if (!TECH[t] || findAll(c).some(function (f) { return f.tech === t; })) return;
+  st.custom.push({ code: c, name: nameOf(c), tech: t, layer: sp[0], sub: sp[1] || '', role: $('pRole').value.trim(), link: +$('pLink').value });
+  st.adding = false; st.tech = t; st.layer = 'all'; save('tech', t); saveCustom();
 }
 function drawLive() {
   var q = Q[st.open] || {}, el = $('s-live'); if (!el) return;
@@ -597,12 +630,14 @@ document.addEventListener('click', function (e) {
   else if ((v = g('color'))) { st.color = v; save('color', v); document.documentElement.setAttribute('data-color', v); drawBar(); }
   else if ((v = g('range'))) { st.range = +v; [].forEach.call(t.parentNode.children, function (b) { b.classList.toggle('on', b === t); }); drawChart(); }
   else if ((v = g('ask'))) ask(v);
-  else if ((v = g('act'))) { if (v === 'retry') refresh(true); else if (v === 'close') closeStock(); else if (v === 'star') toggleWatch(st.open); else if (v === 'redetail') { D[st.open] = null; openStock(st.open); } }
+  else if ((v = g('rm'))) { st.custom = st.custom.filter(function (x) { return !(x.code === st.open && x.tech === v); }); saveCustom(); }
+  else if ((v = g('act'))) { if (v === 'retry') refresh(true); else if (v === 'close') closeStock(); else if (v === 'star') toggleWatch(st.open); else if (v === 'place' || v === 'unplace') { st.adding = v === 'place'; drawPlace(); } else if (v === 'redetail') { D[st.open] = null; openStock(st.open); } }
   else if (t.id === 'refresh') refresh(true);
 });
 document.addEventListener('submit', function (e) {
   e.preventDefault();
   if (e.target.id === 'addForm') { var v = $('addIn').value; $('addIn').blur(); addWatch(v); }
+  if (e.target.id === 'placeForm') addPlace();
   if (e.target.id === 'aiForm') { var i = $('aiIn'); ask(i.value); i.value = ''; i.blur(); }
 });
 document.addEventListener('keydown', function (e) {
