@@ -405,15 +405,23 @@ function refresh(force) {
   if (busy) return Promise.resolve();
   var first = due(); if (!first.length) { drawHead(); return Promise.resolve(); }
   busy = true; $('refresh').classList.add('spin');
-  var step = function () {
-    var list = due().slice(0, CHUNK); if (!list.length) return;
-    return getJSON('/stock/quotes?codes=' + list.join(',')).then(function (j) {
+  var load = function (list) {
+    return getJSON('/stock/quotes?codes=' + list.join(','), 25000).then(function (j) {
       list.forEach(function (c) { qAt[c] = Date.now(); });
       Object.keys(j.data).forEach(function (c) { Q[c] = newer(Q[c], j.data[c]); });
       if (j.index) ['tse', 'otc'].forEach(function (k) { if (j.index[k]) IDX[k] = newer(IDX[k], j.index[k]); });
       fetchedAt = Date.now(); netErr = '';
       save('quotes', { at: fetchedAt, data: Q, index: IDX });
       paint();
+    });
+  };
+  var step = function () {
+    var all = due(); if (!all.length) return;
+    // 還沒有今天報價的先補：三批同時查比較快；其餘依序更新，避免被證交所限流
+    var fresh = all.filter(function (c) { return !has(cur(c).pct); }), jobs = [];
+    if (fresh.length) for (var i = 0; i < 3 && i * CHUNK < fresh.length; i++) jobs.push(load(fresh.slice(i * CHUNK, (i + 1) * CHUNK)));
+    else jobs.push(load(all.slice(0, CHUNK)));
+    return Promise.all(jobs).then(function () {
       if (due().length && !document.hidden) return new Promise(function (ok) { setTimeout(ok, GAP_MS); }).then(step);
     });
   };
@@ -422,16 +430,19 @@ function refresh(force) {
 function paint() { drawHead(); if (!(st.view === 'watch' && document.activeElement === $('addIn'))) drawView(); if (st.open) { drawGrab(); drawLive(); } }
 function schedule() { clearInterval(timer); timer = setInterval(function () { if (!document.hidden && inSession()) refresh(); else drawHead(); }, REFRESH_MS); }
 
+/* 列表用：日期比最新行情舊的（還沒更新到），不顯示漲跌，避免混進今天的平均與排行 */
+var dayMax = '';
+function cur(c) { var q = Q[c]; if (!q) return {}; return !dayMax || !q.date || q.date === dayMax ? q : { price: q.price }; }
 function latest() { var b = null; Object.keys(Q).forEach(function (c) { var q = Q[c]; if (q.date && (!b || q.date + q.time > b.date + b.time)) b = q; }); return b; }
 function drawHead() {
-  var s = $('status'), q = latest(), txt, k = '';
+  var s = $('status'), q = latest(), txt, k = ''; dayMax = q ? q.date : '';
   if (!q) txt = netErr ? '沒有行情' : '連線中', k = netErr ? 'bad' : '';
   else if (q.date === today()) { txt = (inSession() ? '盤中 ' : '收盤 ') + (q.time || '').slice(0, 5); if (inSession() && !netErr) k = 'live'; }
   else txt = q.date.slice(5).replace('-', '/') + ' 收盤';
   if (netErr) k = 'bad';
   s.className = 'status ' + k; s.lastElementChild.textContent = txt;
   $('idx').innerHTML = [['加權', IDX.tse], ['櫃買', IDX.otc]].map(function (x) {
-    var i = x[1]; if (!i || !has(i.price)) return '<div><span>' + x[0] + '</span><b class="flat">—</b></div>';
+    var i = x[1]; if (!i || !has(i.price) || (dayMax && i.date && i.date < dayMax)) return '<div><span>' + x[0] + '</span><b class="flat">—</b></div>';
     return '<div><span>' + x[0] + '</span><b>' + fx(i.price, 2) + '</b><span class="' + cls(i.pct) + '">' + arr(i.pct) + ' ' + sg(i.pct, 2, '%') + '</span></div>';
   }).join('');
   var b = $('banner');
@@ -459,7 +470,7 @@ function drawBar() {
 }
 function breadth(items) {
   var u = 0, d = 0, f = 0, sum = 0, n = 0;
-  items.forEach(function (s) { var q = Q[s.code]; if (!q || !has(q.pct)) return; n++; sum += q.pct; if (q.pct > 0) u++; else if (q.pct < 0) d++; else f++; });
+  items.forEach(function (s) { var q = cur(s.code); if (!has(q.pct)) return; n++; sum += q.pct; if (q.pct > 0) u++; else if (q.pct < 0) d++; else f++; });
   if (!n) return '';
   var a = sum / n;
   return '<div class="breadth"><span>平均 <b class="mono ' + cls(+a.toFixed(2)) + '">' + sg(+a.toFixed(2), 2, '%') + '</b></span><div class="bb" aria-hidden="true">' +
@@ -467,7 +478,7 @@ function breadth(items) {
     '</div><span>漲 ' + u + '・平 ' + f + '・跌 ' + d + '</span></div>';
 }
 function node(s) {
-  var q = Q[s.code] || {}, biz = CO[s.code] && CO[s.code][1];
+  var q = cur(s.code), biz = CO[s.code] && CO[s.code][1];
   return '<button class="node' + (st.open === s.code ? ' on' : '') + '" data-code="' + s.code + '"><div class="nt"><div class="nn"><b>' + esc(nameOf(s.code)) + '</b><em class="mono">' + s.code + '</em>' + (isW(s.code) ? '<span class="star">★</span>' : '') +
     '<div class="nr">' + esc(s.role) + '</div></div><div class="np mono"><b>' + px(q.price) + '</b><span class="' + cls(q.pct) + '">' + arr(q.pct) + ' ' + sg(q.pct, 2, '%') + '</span></div></div>' +
     '<div class="tags">' + (biz ? '<span class="tag biz">' + biz + '</span>' : '') + (s.mine ? '<span class="tag mine">我加的</span>' : '') + s.tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div></button>';
@@ -491,12 +502,12 @@ function drawMap() {
 }
 function table(codes, link) {
   var key = st.sort === 'link' && !link ? 'pct' : st.sort;
-  var val = function (c) { var q = Q[c] || {}; return key === 'link' ? link[c] : key === 'name' ? c : has(q[key]) ? q[key] : null; };
+  var val = function (c) { var q = cur(c); return key === 'link' ? link[c] : key === 'name' ? c : has(q[key]) ? q[key] : null; };
   codes = codes.slice().sort(function (a, b) { var x = val(a), y = val(b); if (x === null) return y === null ? 0 : 1; if (y === null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * st.dir; });
   var th = function (k, t) { return '<th class="' + (key === k ? 'on' : '') + '" aria-sort="' + (key === k ? (st.dir > 0 ? 'ascending' : 'descending') : 'none') + '"><button data-sort="' + k + '">' + t + (key === k ? (st.dir > 0 ? ' ↑' : ' ↓') : '') + '</button></th>'; };
   return '<table class="lt"><thead><tr>' + th('name', '股票') + th('price', '股價') + th('pct', '漲跌幅') + th('volume', '張數') + (link ? th('link', '關聯') : '') + '</tr></thead><tbody>' +
     codes.map(function (c) {
-      var q = Q[c] || {}, v = q.volume;
+      var q = cur(c), v = q.volume;
       return '<tr data-code="' + c + '" tabindex="0" role="button"><td><b>' + esc(nameOf(c)) + '</b>' + (isW(c) && st.view !== 'watch' ? '<span class="star">★</span>' : '') + '<small class="mono">' + c + '</small></td><td class="mono"><b>' + px(q.price) + '</b></td><td class="mono"><span class="pill ' + cls(q.pct) + '">' + sg(q.pct, 2, '%') +
         '</span></td><td class="mono" style="font-size:13px;color:var(--text2)">' + (has(v) ? v >= 10000 ? fx(v / 10000, 1) + '萬' : fx(v, 0) : '—') + '</td>' + (link ? '<td class="mono" style="font-size:13px;color:var(--text2)">' + (has(link[c]) ? link[c] : '—') + '</td>' : '') + '</tr>';
     }).join('') + '</tbody></table>';
@@ -513,7 +524,7 @@ function drawWatch() {
 }
 function drawRoad() {
   return '<div class="wide"><div class="road">' + ROAD.map(function (r) {
-    return '<div class="ri ' + r.c + '"><div class="y mono">' + r.y + '</div><h3>' + r.t + '</h3><p>' + r.d + '</p><div class="rs">' + r.s.map(function (c) { var q = Q[c] || {}; return '<button data-code="' + c + '">' + CO[c][0] + ' <span class="mono ' + cls(q.pct) + '">' + sg(q.pct, 2, '%') + '</span></button>'; }).join('') + '</div></div>';
+    return '<div class="ri ' + r.c + '"><div class="y mono">' + r.y + '</div><h3>' + r.t + '</h3><p>' + r.d + '</p><div class="rs">' + r.s.map(function (c) { var q = cur(c); return '<button data-code="' + c + '">' + CO[c][0] + ' <span class="mono ' + cls(q.pct) + '">' + sg(q.pct, 2, '%') + '</span></button>'; }).join('') + '</div></div>';
   }).join('') + '</div><div class="src">股票旁是今日漲跌幅。CoPoS 時程依 2026 年 6 月台積電股東會與 TrendForce 報導整理，實際進度可能變動。</div></div>';
 }
 function drawView() {
