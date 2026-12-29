@@ -85,6 +85,7 @@ main{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
 .np{text-align:right;white-space:nowrap}
 .np b{font-size:17px;font-weight:600;display:block;line-height:1.35}.np span{font-size:13px}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.tags:empty{display:none}
 .tag{font-size:11.5px;padding:1px 7px;border-radius:4px;background:#16263d;color:var(--text2)}
 .tag.biz{background:#2b2411;color:var(--gold)}
 .star{color:var(--gold);font-size:13px;margin-left:4px}
@@ -119,6 +120,7 @@ html[data-color="us"] .pill.up{background:rgba(31,209,138,.13)}html[data-color="
 .ri h3{font-size:17px;margin:1px 0 4px}.ri p{font-size:14px;color:var(--text2)}
 .rs{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
 .rs button{min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;font-size:13px}
+.ext{margin-top:22px;font-size:13.5px;color:var(--text2);line-height:1.7}.ext b{color:var(--text)}.ext div{margin-top:7px}.ext span{display:block;font-size:12px;color:var(--text3)}
 .src{font-size:12px;color:var(--text3);margin-top:22px;line-height:1.7}
 
 nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg2);border-top:1px solid var(--line);padding-bottom:var(--sab)}
@@ -224,11 +226,61 @@ var AI_MODEL = 'claude-sonnet-5-5';
 var CO = {
   '2330': ['台積電'], '3711': ['日月光投控', '封裝整合'], '8027': ['鈦昇'], '3131': ['弘塑'], '3583': ['辛耘'], '3149': ['正達'], '3037': ['欣興'],
   '3231': ['緯創', 'ODM'], '2382': ['廣達', 'ODM'], '6669': ['緯穎', 'CSP 直供'], '2317': ['鴻海', 'ODM'], '3481': ['群創'],
-  '3450': ['聯鈞'], '3163': ['波若威'], '3363': ['上詮'], '2308': ['台達電'], '2409': ['友達']
+  '3450': ['聯鈞'], '3163': ['波若威'], '3363': ['上詮'], '2308': ['台達電'], '2409': ['友達'],
+  '2449': ['京元電子'], '3189': ['景碩'], '8046': ['南電'], '4958': ['臻鼎-KY'], '6269': ['台郡'], '2368': ['金像電'], '2383': ['台光電'], '6274': ['台燿'], '6213': ['聯茂'], '3081': ['聯亞'], '4979': ['華星光'], '2345': ['智邦'], '3665': ['貿聯-KY'], '3533': ['嘉澤'], '6290': ['良維'], '3017': ['奇鋐'], '3324': ['雙鴻'], '3653': ['健策'], '3338': ['泰碩'], '6805': ['富世達'], '8996': ['高力'], '2301': ['光寶科'], '8210': ['勤誠'], '5426': ['振發'], '2474': ['可成'], '2059': ['川湖'], '6584': ['南俊國際'], '2357': ['華碩'], '2376': ['技嘉'], '2377': ['微星'], '3693': ['營邦'], '2356': ['英業達'], '4938': ['和碩'], '2324': ['仁寶']
 };
 function S(code, link, role, tags, note, sub) { return { code: code, link: link, role: role, tags: tags, note: note, sub: sub || '' }; }
 var EQ = '製程設備', MT = '關鍵材料';
 var TECH = {
+  rubin: { name: 'Vera Rubin', title: 'Vera Rubin 平台',
+    desc: { up: '晶片・載板・電路板', mid: '光通訊・散熱・電源・機構', down: '品牌・代工整合' },
+    up: [S('2330', null, '晶圓代工、先進封裝', [], '', '晶圓製造與封測'),
+      S('3711', null, '矽品封測', [], '', '晶圓製造與封測'),
+      S('2449', null, '晶片測試', [], '', '晶圓製造與封測'),
+      S('3037', null, '晶片封裝載板', [], '', 'ABF 載板'),
+      S('3189', null, '晶片封裝載板', [], '', 'ABF 載板'),
+      S('8046', null, '晶片封裝載板', ['僅相關業務'], '', 'ABF 載板'),
+      S('4958', null, '印刷電路板', [], '', '電路板與銅箔基板'),
+      S('6269', null, '軟性電路板', [], '', '電路板與銅箔基板'),
+      S('2368', null, '伺服器電路板', ['僅相關業務'], '', '電路板與銅箔基板'),
+      S('2383', null, '高速銅箔基板', [], '', '電路板與銅箔基板'),
+      S('6274', null, '高速銅箔基板', ['僅相關業務'], '', '電路板與銅箔基板'),
+      S('6213', null, '高速銅箔基板', ['僅相關業務'], '', '電路板與銅箔基板')],
+    mid: [S('3081', null, '雷射磊晶片', ['僅相關業務'], '', '光通訊與網路設備'),
+      S('3450', null, '雷射元件封裝', ['僅相關業務'], '', '光通訊與網路設備'),
+      S('4979', null, '光收發元件', ['僅相關業務'], '', '光通訊與網路設備'),
+      S('2345', null, '網路交換器', ['僅相關業務'], '', '光通訊與網路設備'),
+      S('3163', null, '光纖元件', [], '', 'CPO 共封裝光學'),
+      S('3363', null, '光纖陣列', ['僅相關業務'], '', 'CPO 共封裝光學'),
+      S('3665', null, '高速傳輸線', [], '', '連接器與線材'),
+      S('3533', null, '處理器插座', [], '', '連接器與線材'),
+      S('6290', null, '電源線', [], '', '連接器與線材'),
+      S('3017', null, '水冷板', [], '', '液冷與散熱'),
+      S('3324', null, '液冷模組', [], '', '液冷與散熱'),
+      S('3653', null, '均熱片', [], '', '液冷與散熱'),
+      S('3338', null, '散熱模組', [], '', '液冷與散熱'),
+      S('6805', null, '液冷快接頭', [], '', '液冷與散熱'),
+      S('8996', null, '熱交換器', ['僅相關業務'], '', '液冷與散熱'),
+      S('2308', null, '電源、配電系統', [], '', '機櫃電源'),
+      S('2301', null, '伺服器電源', [], '', '機櫃電源'),
+      S('8210', null, '伺服器機殼', [], '', '機殼、滑軌與結構件'),
+      S('5426', null, '金屬機殼', [], '', '機殼、滑軌與結構件'),
+      S('2474', null, '金屬結構件', [], '', '機殼、滑軌與結構件'),
+      S('2059', null, '伺服器滑軌', [], '', '機殼、滑軌與結構件'),
+      S('6584', null, '伺服器滑軌', [], '', '機殼、滑軌與結構件')],
+    down: [S('2357', null, 'AI 伺服器', [], '', '伺服器與系統品牌'),
+      S('2376', null, 'AI 伺服器', [], '', '伺服器與系統品牌'),
+      S('2377', null, '伺服器平台', [], '', '伺服器與系統品牌'),
+      S('3693', null, '伺服器機箱與系統', [], '', '伺服器與系統品牌'),
+      S('2317', null, '機櫃整合', [], '', '伺服器代工與機櫃整合'),
+      S('2382', null, '雲達伺服器', [], '', '伺服器代工與機櫃整合'),
+      S('3231', null, '伺服器組裝', [], '', '伺服器代工與機櫃整合'),
+      S('6669', null, '雲端資料中心系統', [], '', '伺服器代工與機櫃整合'),
+      S('2356', null, '伺服器代工', [], '', '伺服器代工與機櫃整合'),
+      S('4938', null, '伺服器組裝', [], '', '伺服器代工與機櫃整合'),
+      S('2324', null, '伺服器代工', [], '', '伺服器代工與機櫃整合')],
+    ext: [['HBM4 高頻寬記憶體', 'SK hynix（韓國）、三星電子（韓國）、美光（美國）'], ['CPO 共封裝光學', 'Lumentum（雷射光源）、Coherent（光電元件）、天孚通信（精密光學元件）']],
+    src: '名單依口袋證券「Vera Rubin 供應鏈地圖」（2026/12/28 整理）。原圖註明未逐一確認直接供貨；標「僅相關業務」者只因業務相關而列入。上中下游為本 App 歸類。' },
   cowos: { name: 'CoWoS', title: 'CoWoS 先進封裝',
     up: [S('8027', 87, '先進封裝製程設備', ['封裝設備'], '受台積電先進封裝擴產帶動。', EQ),
       S('3131', 74, '先進封裝濕製程設備', ['單片清洗', '濕製程'], '接單與先進封裝擴產連動。', EQ),
@@ -284,12 +336,14 @@ if (!TECH[st.tech]) st.tech = 'cowos';
 if (!Array.isArray(st.watch)) st.watch = [];
 /* 使用者自己加進產業地圖的股票：{code,name,tech,layer,sub,role,link} */
 st.custom = (Array.isArray(st.custom) ? st.custom : []).filter(function (x) { return x && /^[0-9]{4,6}[A-Z]?$/.test(x.code) && TECH[x.tech] && ['up', 'mid', 'down'].indexOf(x.layer) >= 0; });
-var SPOTS = [['up|' + EQ, '上游・' + EQ], ['up|' + MT, '上游・' + MT], ['mid|', '中游・代工封裝'], ['down|', '下游・伺服器系統']];
+function subsOf(t, l) { var o = l === 'up' && !TECH[t].desc ? [EQ, MT] : []; TECH[t][l].forEach(function (s) { if (o.indexOf(s.sub) < 0) o.push(s.sub); }); return o; }
+function spots(t) { var a = []; LAYERS.forEach(function (l) { subsOf(t, l[0]).forEach(function (b) { a.push([l[0] + '|' + b, l[1] + '・' + (b || l[2])]); }); }); return a; }
 function layerItems(t, l) {
   var a = TECH[t][l].concat(st.custom.filter(function (x) { return x.tech === t && x.layer === l; }).map(function (x) {
     return { code: x.code, link: x.link, role: x.role || '自行加入', tags: [], note: '', sub: x.sub || '', mine: true };
   }));
-  return l === 'up' ? a.filter(function (s) { return s.sub === EQ; }).concat(a.filter(function (s) { return s.sub !== EQ; })) : a;
+  var o = subsOf(t, l); a.forEach(function (s) { if (o.indexOf(s.sub) < 0) o.push(s.sub); });
+  return o.reduce(function (out, b) { return out.concat(a.filter(function (s) { return s.sub === b; })); }, []);
 }
 function mapCodes() { var a = Object.keys(CO); st.custom.forEach(function (x) { if (a.indexOf(x.code) < 0) a.push(x.code); }); return a; }
 var cache = load('quotes', null);
@@ -311,7 +365,6 @@ function inSession() { var d = tw(), w = d.getUTCDay(), m = d.getUTCHours() * 60
 function nameOf(c) { if (CO[c]) return CO[c][0]; if (Q[c] && Q[c].name) return Q[c].name; for (var i = 0; i < st.custom.length; i++) if (st.custom[i].code === c && st.custom[i].name) return st.custom[i].name; return c; }
 function isW(c) { return st.watch.indexOf(c) >= 0; }
 function techItems(t) { return layerItems(t, 'up').concat(layerItems(t, 'mid'), layerItems(t, 'down')); }
-function allCodes() { var a = mapCodes(); st.watch.forEach(function (c) { if (a.indexOf(c) < 0) a.push(c); }); if (st.open && a.indexOf(st.open) < 0) a.push(st.open); return a; }
 function findAll(c) {
   var out = [], order = [st.tech].concat(Object.keys(TECH).filter(function (t) { return t !== st.tech; }));
   order.forEach(function (t) { LAYERS.forEach(function (l) { layerItems(t, l[0]).forEach(function (s) { if (s.code === c) out.push({ s: s, layer: l[1], tech: t }); }); }); });
@@ -339,19 +392,34 @@ function newer(a, b) {
   }
   return b;
 }
-function refresh(manual) {
-  if (busy) return Promise.resolve();
-  busy = true; $('refresh').classList.add('spin');
-  return getJSON('/stock/quotes?codes=' + allCodes().join(',')).then(function (j) {
-    Object.keys(j.data).forEach(function (c) { Q[c] = newer(Q[c], j.data[c]); });
-    if (j.index) ['tse', 'otc'].forEach(function (k) { if (j.index[k]) IDX[k] = newer(IDX[k], j.index[k]); });
-    fetchedAt = Date.now(); netErr = '';
-    save('quotes', { at: fetchedAt, data: Q, index: IDX });
-  }).catch(function (e) { netErr = e.message; }).then(function () {
-    busy = false; $('refresh').classList.remove('spin');
-    drawHead(); if (!(st.view === 'watch' && document.activeElement === $('addIn'))) drawView(); if (st.open) { drawGrab(); drawLive(); }
-  });
+/* 證交所限制短時間內的查詢次數，所以只更新「目前畫面上」的股票，每批 9 檔依序查 */
+var CHUNK = 9, GAP_MS = 1800, qAt = {};
+function wanted() {
+  var a = st.view === 'watch' ? st.watch : st.view === 'road' ? ROAD.reduce(function (o, x) { return o.concat(x.s); }, []) :
+    st.view === 'list' && st.scope === 'all' ? mapCodes() : techItems(st.tech).map(function (s) { return s.code; });
+  return (st.open ? [st.open] : []).concat(a).filter(function (c, i, o) { return o.indexOf(c) === i; });
 }
+function due() { var old = Date.now() - (inSession() ? REFRESH_MS - 2000 : 600000); return wanted().filter(function (c) { return !(qAt[c] > old); }); }
+function refresh(force) {
+  if (force) qAt = {};
+  if (busy) return Promise.resolve();
+  var first = due(); if (!first.length) { drawHead(); return Promise.resolve(); }
+  busy = true; $('refresh').classList.add('spin');
+  var step = function () {
+    var list = due().slice(0, CHUNK); if (!list.length) return;
+    return getJSON('/stock/quotes?codes=' + list.join(',')).then(function (j) {
+      list.forEach(function (c) { qAt[c] = Date.now(); });
+      Object.keys(j.data).forEach(function (c) { Q[c] = newer(Q[c], j.data[c]); });
+      if (j.index) ['tse', 'otc'].forEach(function (k) { if (j.index[k]) IDX[k] = newer(IDX[k], j.index[k]); });
+      fetchedAt = Date.now(); netErr = '';
+      save('quotes', { at: fetchedAt, data: Q, index: IDX });
+      paint();
+      if (due().length && !document.hidden) return new Promise(function (ok) { setTimeout(ok, GAP_MS); }).then(step);
+    });
+  };
+  return step().catch(function (e) { netErr = e.message; }).then(function () { busy = false; $('refresh').classList.remove('spin'); paint(); });
+}
+function paint() { drawHead(); if (!(st.view === 'watch' && document.activeElement === $('addIn'))) drawView(); if (st.open) { drawGrab(); drawLive(); } }
 function schedule() { clearInterval(timer); timer = setInterval(function () { if (!document.hidden && inSession()) refresh(); else drawHead(); }, REFRESH_MS); }
 
 function latest() { var b = null; Object.keys(Q).forEach(function (c) { var q = Q[c]; if (q.date && (!b || q.date + q.time > b.date + b.time)) b = q; }); return b; }
@@ -405,10 +473,11 @@ function node(s) {
     '<div class="tags">' + (biz ? '<span class="tag biz">' + biz + '</span>' : '') + (s.mine ? '<span class="tag mine">我加的</span>' : '') + s.tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div></button>';
 }
 function drawMap() {
+  var T = TECH[st.tech];
   var h = breadth(techItems(st.tech)) + '<div class="layers' + (st.layer === 'all' ? '' : ' one') + '">';
   LAYERS.forEach(function (l) {
     if (st.layer !== 'all' && st.layer !== l[0]) return;
-    h += '<section class="' + l[3] + '"><div class="lh"><i></i><b>' + l[1] + '</b><span>' + l[2] + '</span></div>';
+    h += '<section class="' + l[3] + '"><div class="lh"><i></i><b>' + l[1] + '</b><span>' + (T.desc ? T.desc[l[0]] : l[2]) + '</span></div>';
     var last = null, open = false;
     layerItems(st.tech, l[0]).forEach(function (s) {
       if (s.sub !== last || !open) { if (open) h += '</div>'; if (s.sub) h += '<div class="subl">' + s.sub + '</div>'; h += '<div class="nodes">'; open = true; last = s.sub; }
@@ -416,7 +485,9 @@ function drawMap() {
     });
     h += '</div></section>';
   });
-  return h + '</div>';
+  h += '</div>';
+  if (T.ext && st.layer === 'all') h += '<div class="ext"><b>海外公司</b>（只列名稱，沒有報價）' + T.ext.map(function (x) { return '<div><span>' + x[0] + '</span>' + x[1] + '</div>'; }).join('') + '</div>';
+  return h + (T.src ? '<div class="src">' + T.src + '</div>' : '');
 }
 function table(codes, link) {
   var key = st.sort === 'link' && !link ? 'pct' : st.sort;
@@ -427,13 +498,13 @@ function table(codes, link) {
     codes.map(function (c) {
       var q = Q[c] || {}, v = q.volume;
       return '<tr data-code="' + c + '" tabindex="0" role="button"><td><b>' + esc(nameOf(c)) + '</b>' + (isW(c) && st.view !== 'watch' ? '<span class="star">★</span>' : '') + '<small class="mono">' + c + '</small></td><td class="mono"><b>' + px(q.price) + '</b></td><td class="mono"><span class="pill ' + cls(q.pct) + '">' + sg(q.pct, 2, '%') +
-        '</span></td><td class="mono" style="font-size:13px;color:var(--text2)">' + (has(v) ? v >= 10000 ? fx(v / 10000, 1) + '萬' : fx(v, 0) : '—') + '</td>' + (link ? '<td class="mono" style="font-size:13px;color:var(--text2)">' + link[c] + '</td>' : '') + '</tr>';
+        '</span></td><td class="mono" style="font-size:13px;color:var(--text2)">' + (has(v) ? v >= 10000 ? fx(v / 10000, 1) + '萬' : fx(v, 0) : '—') + '</td>' + (link ? '<td class="mono" style="font-size:13px;color:var(--text2)">' + (has(link[c]) ? link[c] : '—') + '</td>' : '') + '</tr>';
     }).join('') + '</tbody></table>';
 }
 function drawList() {
   if (st.scope === 'all') return '<div class="wide">' + breadth(mapCodes().map(function (c) { return { code: c }; })) + table(mapCodes(), null) + '</div>';
   var it = techItems(st.tech), L = {}; it.forEach(function (s) { L[s.code] = s.link; });
-  return '<div class="wide">' + breadth(it) + table(Object.keys(L), L) + '</div>';
+  return '<div class="wide">' + breadth(it) + table(Object.keys(L), it.some(function (s) { return has(s.link); }) ? L : null) + '</div>';
 }
 function drawWatch() {
   return '<div class="wide"><form class="addrow" id="addForm"><input class="in mono" id="addIn" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="輸入代號，例如 2454 或 0050" aria-label="股票代號"><button class="btn" type="submit">加入</button></form>' +
@@ -561,14 +632,14 @@ function drawPlace() {
   var el = $('s-map'), c = st.open; if (!el) return;
   var all = findAll(c), used = all.map(function (f) { return f.tech; }), free = Object.keys(TECH).filter(function (t) { return used.indexOf(t) < 0; }), h = '';
   all.forEach(function (f) {
-    h += '<div class="place"><div class="note"><b>' + TECH[f.tech].title + '・' + f.layer + (f.s.sub ? '・' + f.s.sub : '') + '</b>：' + esc(f.s.role) + (f.s.note ? '。' + f.s.note : '') + '</div><div class="link">關聯度 <i><u style="width:' + (+f.s.link || 0) + '%"></u></i><span class="mono">' + (+f.s.link || 0) + '</span>' + (f.s.mine ? '<button class="chip s" data-rm="' + f.tech + '">移除</button>' : '') + '</div></div>';
+    h += '<div class="place"><div class="note"><b>' + TECH[f.tech].title + '・' + f.layer + (f.s.sub ? '・' + f.s.sub : '') + '</b>：' + esc(f.s.role) + (f.s.note ? '。' + f.s.note : '') + '</div><div class="link">' + (has(f.s.link) ? '關聯度 <i><u style="width:' + f.s.link + '%"></u></i><span class="mono">' + f.s.link + '</span>' : '') + (f.s.tags.indexOf('僅相關業務') >= 0 ? '<span class="tag">僅相關業務</span>' : '') + (f.s.mine ? '<button class="chip s" data-rm="' + f.tech + '">移除</button>' : '') + '</div></div>';
   });
-  if (all.length) h += '<div class="muted" style="margin:8px 0">關聯度是主觀評分，不是計算結果。</div>';
+  if (all.length) h += '<div class="muted" style="margin:8px 0">' + (all.some(function (f) { return has(f.s.link); }) ? '關聯度是主觀評分，不是計算結果。' : '') + '</div>';
   else h += '<div class="muted" style="margin-bottom:10px">這檔還沒放進產業地圖。</div>';
   if (free.length && !st.adding) h += '<button class="btn ghost" data-act="place">＋ 加到' + (all.length ? '其他主題' : '產業地圖') + '</button>';
   if (free.length && st.adding) {
     var opt = function (a) { return a.map(function (x) { return '<option value="' + x[0] + '"' + (x[2] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join(''); };
-    h += '<form id="placeForm" class="pf"><label>主題<select class="in" id="pTech">' + opt(free.map(function (t) { return [t, TECH[t].name, t === st.tech]; })) + '</select></label><label>位置<select class="in" id="pSpot">' + opt(SPOTS) + '</select></label>' +
+    h += '<form id="placeForm" class="pf"><label>主題<select class="in" id="pTech">' + opt(free.map(function (t) { return [t, TECH[t].name, t === st.tech]; })) + '</select></label><label>位置<select class="in" id="pSpot">' + opt(spots(free.indexOf(st.tech) >= 0 ? st.tech : free[0])) + '</select></label>' +
       '<label>關聯度<select class="in" id="pLink">' + opt([[85, '高'], [60, '中', true], [35, '低']]) + '</select></label><label>角色說明（可不填）<input class="in" id="pRole" maxlength="24" autocomplete="off" placeholder="例如：散熱模組"></label>' +
       '<div class="addrow" style="margin:0"><button class="btn" type="submit" style="flex:1">加入地圖</button><button class="btn ghost" type="button" data-act="unplace">取消</button></div></form>';
   }
@@ -706,10 +777,10 @@ document.addEventListener('click', function (e) {
   var t = e.target.closest('button,tr[data-code]'); if (!t) return;
   var g = function (k) { return t.getAttribute('data-' + k); }, v;
   if ((v = g('code'))) openStock(v);
-  else if ((v = g('view'))) { st.view = v; st.msg = ''; save('view', v); drawAll(true); }
-  else if ((v = g('tech'))) { st.tech = v; st.scope = 'tech'; st.layer = 'all'; save('tech', v); drawAll(true); }
+  else if ((v = g('view'))) { st.view = v; st.msg = ''; save('view', v); drawAll(true); refresh(); }
+  else if ((v = g('tech'))) { st.tech = v; st.scope = 'tech'; st.layer = 'all'; save('tech', v); drawAll(true); refresh(); }
   else if ((v = g('layer'))) { st.layer = v; drawAll(true); }
-  else if ((v = g('scope'))) { st.scope = v; drawAll(true); }
+  else if ((v = g('scope'))) { st.scope = v; drawAll(true); refresh(); }
   else if ((v = g('sort'))) { if (st.sort === v) st.dir = -st.dir; else { st.sort = v; st.dir = v === 'name' ? 1 : -1; } save('sort', st.sort); save('dir', st.dir); drawView(); }
   else if ((v = g('color'))) { st.color = v; save('color', v); document.documentElement.setAttribute('data-color', v); drawBar(); }
   else if ((v = g('range'))) { st.range = +v; [].forEach.call(t.parentNode.children, function (b) { b.classList.toggle('on', b === t); }); drawChart(); }
@@ -717,6 +788,9 @@ document.addEventListener('click', function (e) {
   else if ((v = g('rm'))) { st.custom = st.custom.filter(function (x) { return !(x.code === st.open && x.tech === v); }); saveCustom(); }
   else if ((v = g('act'))) { if (v === 'retry') refresh(true); else if (v === 'close') closeStock(); else if (v === 'star') toggleWatch(st.open); else if (v === 'place' || v === 'unplace') { st.adding = v === 'place'; drawPlace(); } else if (v === 'redetail') { D[st.open] = null; openStock(st.open); } }
   else if (t.id === 'refresh') refresh(true);
+});
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'pTech') $('pSpot').innerHTML = spots(e.target.value).map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('');
 });
 document.addEventListener('submit', function (e) {
   e.preventDefault();
